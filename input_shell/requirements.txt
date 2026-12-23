@@ -1,7 +1,7 @@
-fastapi==0.135.1
+fastapi==0.104.1
 uvicorn==0.24.0
-python-multipart==0.0.31
-requests==2.33.0
-pytest==9.0.3
-openai-whisper==20250625
+python-multipart==0.0.6
+requests==2.31.0
+pytest==7.4.3
+openai-whisper==20231217
 pydub==0.25.1
