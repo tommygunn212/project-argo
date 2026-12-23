@@ -1,11 +1,21 @@
-# ARGO — Local Voice AI
+# ARGO · Local voice assistant
 
-**ARGO** is a local-first voice assistant with a first-class UI debugger, a smooth LiveKit/OpenAI Realtime conversation path, and a comprehensive control surface. It runs on your machine and streams live status + logs to the dashboard.
+Ask ARGO how much memory your computer is using, start a song or pause playback. The dashboard shows how ARGO heard the request and which service handled it.
 
-**Key points**
-- **Smooth voice mode** — LiveKit WebRTC + OpenAI Realtime is the preferred fast back-and-forth conversation path.
-- **Classic VAD fallback** — the local STT/LLM/TTS pipeline remains available for commands, diagnostics, and fallback speech.
-- **Dual UI surfaces** — original debugger (`/`) and full-featured Frontend V2 (`/v2`).
+[Getting started](GETTING_STARTED.md) · [Feature guide](docs/ARGO_FEATURE_GUIDE.md) · [Audio setup](#audio-device-configuration) · [Tests](#testing) · [Contributing](CONTRIBUTING.md)
+
+## Choose a voice setup
+
+| Goal | Setup | What to check |
+| --- | --- | --- |
+| Run speech and language processing locally | [Local setup](#install--run) with Faster Whisper, Ollama and Piper | Select local engines for transcription, inference and speech. |
+| Talk back and forth with a hosted model | [LiveKit and OpenAI Realtime](docs/LIVEKIT_REALTIME_VOICE.md) | Review the provider configuration before sharing audio. |
+| Diagnose a missed command | Open the debugger at `/` or the dashboard at `/v2` | Check the input device, transcription and command route. |
+
+**First check** — Ask “How much memory am I using?” and compare the result with your system monitor. ARGO routes hardware queries directly to the system tools.
+
+## Voice and dashboard features
+
 - **Multi-engine STT** — OpenAI Cloud (`gpt-4o-mini-transcribe`), Azure, Faster Whisper, OpenAI Whisper — switchable at runtime.
 - **Multi-engine TTS** — OpenAI TTS (`gpt-4o-mini-tts`, 13 voices), Edge TTS, Azure Neural — switchable at runtime.
 - **Cortana portrait fallback** — `/v2` uses the local Cortana/Hedra portrait asset while realtime avatar providers are evaluated.
