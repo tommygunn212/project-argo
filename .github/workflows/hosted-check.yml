@@ -4,7 +4,7 @@ on:
     branches: [audit/hosted-check-dec22]
     paths: ['.github/workflows/hosted-check.yml']
 permissions:
-  contents: write
+  contents: read
 jobs:
   check:
     runs-on: windows-latest
@@ -28,17 +28,17 @@ jobs:
           pip-audit --no-deps --disable-pip --progress-spinner off -r "$RUNNER_TEMP/pins" || true
           done
           python -m compileall -q input_shell core
-          python -m pip install --dry-run --ignore-installed -r requirements.txt --report "$RUNNER_TEMP/r.json" > "$RUNNER_TEMP/res" || tail -24 "$RUNNER_TEMP/res"
-          python -m pip install --dry-run --ignore-installed -r input_shell/requirements.txt --report "$RUNNER_TEMP/i.json" > "$RUNNER_TEMP/res2" || tail -12 "$RUNNER_TEMP/res2"
-          for f in r i; do if test -f "$RUNNER_TEMP/$f.json"; then python -c 'import json,sys;print("\n".join(p["metadata"]["name"]+"=="+p["metadata"]["version"] for p in json.load(open(sys.argv[1],encoding="utf-8"))["install"]))' "$RUNNER_TEMP/$f.json" > pins.txt; pip-audit -r pins.txt --no-deps --disable-pip --progress-spinner off || true; fi; done
-      - name: Record only reviewed manifests
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- requirements.txt input_shell/requirements.txt
-          git diff --cached --quiet && exit 0
-          git commit -m 'Prepare dependency changes for review'
-          gh auth setup-git
-          git push origin HEAD:audit/hosted-check-dec22
+          python -m pip install --dry-run --ignore-installed -r requirements.txt --report "$RUNNER_TEMP/r.json" > "$RUNNER_TEMP/res"
+          python - <<'PY'
+          import os,json
+          r=json.load(open(os.environ['RUNNER_TEMP']+'/r.json',encoding='utf-8'))
+          for x in r['install']:
+           m=x['metadata']
+           for d in m.get('requires_dist',[]):
+            if d.lower().startswith(('json-repair','pillow','opentelemetry-api','transformers')) and 'extra ==' not in d:print('BOUND',m['name'],m['version'],d)
+          PY
+          python -m pip index versions livekit-agents | sed -n '1p'
+          python -m pip index versions mem0ai | sed -n '1p'
+          python -m pip index versions pillow | sed -n '1p'
+          python -m pip install --dry-run --ignore-installed -r requirements.txt "json-repair>=0.60.1" "opentelemetry-api>=1.45.2" "transformers>=5.25" > "$RUNNER_TEMP/try" || tail -25 "$RUNNER_TEMP/try"
+
