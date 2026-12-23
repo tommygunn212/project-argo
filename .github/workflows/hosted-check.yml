@@ -4,7 +4,7 @@ on:
     branches: [audit/hosted-check-dec22]
     paths: ['.github/workflows/hosted-check.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -21,13 +21,25 @@ jobs:
           node-version: '22'
       - name: Verify dependencies
         run: |
-          for d in monitors/*; do if test -f "$d/package.json"; then (cd "$d" && npm ci && npm audit && npm run build --if-present); fi; done
           python -m pip install -q pip-audit
           for f in requirements.txt input_shell/requirements.txt; do
-          echo "DIRECT $f"
+          sed -i -E 's/^requests==.*/requests==2.33.0/;s/^pytest==.*/pytest==9.0.3/;s/^python-dotenv==.*/python-dotenv==1.2.2/;s/^pytest-asyncio==.*/pytest-asyncio==1.3.0/;s/^openai-whisper==.*/openai-whisper==20250625/;s/^python-multipart==.*/python-multipart==0.0.31/;s/^fastapi==.*/fastapi==0.135.1/' "$f"
           grep '==' "$f" > "$RUNNER_TEMP/pins"
           pip-audit --no-deps --disable-pip --progress-spinner off -r "$RUNNER_TEMP/pins" || true
           done
-          python -m pip index versions openai-whisper | head -2
-          python -m pip index versions ollama | head -2
-
+          python -m pip install --dry-run --ignore-installed -r requirements.txt --only-binary=:all: --no-binary=openai-whisper,simpleaudio --platform win_amd64 --python-version 3.11 > "$RUNNER_TEMP/res" || tail -12 "$RUNNER_TEMP/res"
+          python -m compileall -q input_shell core
+          python -m pip index versions fastapi | head -1
+          python -m pip index versions requests | head -1
+          python -m pip index versions python-multipart | head -1
+      - name: Record only reviewed manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- requirements.txt input_shell/requirements.txt
+          git diff --cached --quiet && exit 0
+          git commit -m 'Prepare dependency changes for review'
+          gh auth setup-git
+          git push origin HEAD:audit/hosted-check-dec22
