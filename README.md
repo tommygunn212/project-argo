@@ -1,14 +1,32 @@
-# ARGO — Local Voice AI
+# ARGO · Local voice assistant
 
-**ARGO** is a local-first voice assistant with a first-class UI debugger, a smooth LiveKit/OpenAI Realtime conversation path, and a comprehensive control surface. It runs on your machine and streams live status + logs to the dashboard.
+Talk to your computer, ask about system health, or control your music. ARGO runs a dashboard on your machine so you can see what the microphone picked up, which tool handled the request and how the assistant responded.
 
-**Key points**
-- **Smooth voice mode** — LiveKit WebRTC + OpenAI Realtime is the preferred fast back-and-forth conversation path.
-- **Classic VAD fallback** — the local STT/LLM/TTS pipeline remains available for commands, diagnostics, and fallback speech.
-- **Dual UI surfaces** — original debugger (`/`) and full-featured Frontend V2 (`/v2`).
+[Getting started](GETTING_STARTED.md) · [Installation](INSTALL.md) · [Feature guide](docs/ARGO_FEATURE_GUIDE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md)
+
+## Choose a voice path
+
+| | Classic | Smooth Voice |
+| --- | --- | --- |
+| Best for | Local commands and inspecting each stage | Back-and-forth conversation |
+| Audio path | Voice detection → transcription → intent routing → speech | Browser microphone → LiveKit → OpenAI Realtime → audio |
+| Configuration | Choose a transcription engine, language model and voice | Configure [LiveKit and Realtime](docs/LIVEKIT_REALTIME_VOICE.md) |
+| Entry point | [Classic pipeline](core/pipeline.py) | [Realtime agent](livekit_realtime_agent.py) |
+
+**Where audio goes depends on your configuration.** Classic supports local engines and cloud providers. Smooth Voice uses an external model. Check your selected providers before using the microphone.
+
+## First conversation
+
+1. Follow the [setup guide](GETTING_STARTED.md) and start ARGO with `python main.py`.
+2. Open the [dashboard](http://localhost:8000/v2) or the [classic debugger](http://localhost:8000).
+3. Ask **“How much memory is my computer using?”** Watch for the transcript and the system health result. ARGO can answer system questions directly from local tools.
+4. If speech or playback fails, check the audio device configuration below and the [diagnostics guide](docs/SELF_REPAIR.md).
+
+## What you control
+
 - **Multi-engine STT** — OpenAI Cloud (`gpt-4o-mini-transcribe`), Azure, Faster Whisper, OpenAI Whisper — switchable at runtime.
 - **Multi-engine TTS** — OpenAI TTS (`gpt-4o-mini-tts`, 13 voices), Edge TTS, Azure Neural — switchable at runtime.
-- **Cortana portrait fallback** — `/v2` uses the local Cortana/Hedra portrait asset while realtime avatar providers are evaluated.
+- **Avatar selection** — [Compare the available display options](docs/AVATAR_SELECTION.md).
 - **Speaker identity groundwork** — Speechmatics speaker-ID readiness is exposed in status for future "who is who" voice detection.
 - **Phone/iPad ready status** — `/api/mobile-access` reports the same-network URL for testing ARGO from another device.
 - **14 gate tuning sliders** — adjust VAD, barge-in, confidence, tokens, and verbosity in real time.
@@ -20,25 +38,7 @@
 - **Security aware** — binds are configurable; local dev can serve the dashboard to the LAN for phone/iPad testing.
 - **Memory backend choice** — SQLite by default, optional PostgreSQL backend for durable long-term memory experiments.
 
-**Web UI (Classic):** http://localhost:8000
-**Web UI (V2):** http://localhost:8000/v2
-**WebSocket:** ws://localhost:8001/ws
-**Mobile/iPad status:** http://localhost:8000/api/mobile-access
-
-**Version:** v1.9.1 — see [core/version.py](core/version.py) and [the current release notes](CHANGELOG.md).
-
-**Disclaimer:** See [ARGO_DISCLAIMER.md](ARGO_DISCLAIMER.md)
-
----
-
-## Versioning
-
-- This project uses Semantic Versioning.
-- v1.0.0 is the initial public release.
-- v1.5.0 marks architectural hardening and runtime stability.
-- v2.0.0 is reserved for installer and onboarding.
-
----
+[Documentation index](docs/README.md) · [Architecture](ARCHITECTURE.md) · [Version](VERSION) · [Disclaimer](ARGO_DISCLAIMER.md)
 
 ## Architecture Overview
 
@@ -193,61 +193,9 @@ If a query contains an **unresolved noun phrase** (e.g., "tell me about it" with
 - Unresolved references: Clarification prompt, no LLM call
 
 ---
-## Milestone: Music + System Health Hardening (Jan 2026)
+## Release history
 
-**Why:** Reduce LLM dependency for system facts and make music control predictable under load.
-
-Highlights:
-- System health/hardware queries now return immediate, numeric answers
-- Disk queries are deterministic and never fall back to the LLM
-- Music playback preempts safely and resolves with stricter matching
-- Local music index available for fast playback without Jellyfin
-- OpenRGB lighting control supported via deterministic commands
-
----
-
-## Milestone: Self-Diagnostics + Security Hardening (Mar 2026)
-
-**Why:** ARGO should know when its own subsystems are failing and be able to help fix them — and do it securely.
-
-Highlights:
-- Self-diagnostics module checks Ollama, Piper, Whisper, and audio health
-- Assisted recovery proposes fixes and executes only with user approval
-- Frontend diagnostics panel with recovery prompts
-- All servers bound to localhost (no network exposure)
-- Secrets moved to environment variables
-- Requirements pinned for reproducible builds
-
----
-
-## Milestone: Frontend V2, Engine Upgrades & Barge-In Overhaul (Mar 2026)
-
-**Why:** Give ARGO a production-quality control surface with runtime engine switching and reliable interrupt handling.
-
-Highlights:
-- Frontend V2 at `/v2` — 6-tab cyberpunk UI with full WebSocket integration
-- 14 gate tuning sliders for real-time audio/STT/response adjustment
-- STT/TTS engine switching: choose engine, model, and voice at runtime
-- STT upgraded to `gpt-4o-mini-transcribe`, TTS to `gpt-4o-mini-tts`
-- 13 OpenAI TTS voices (including verse, marin, cedar)
-- Barge-in overhaul: multi-engine stop, suppression guards, buffer clearing
-- Response quality: max_tokens 1024, max_sentences 10, rewritten system prompt
-
----
-
-## Milestone: PostgreSQL Memory Backend (May 2026)
-
-**Why:** Keep SQLite as the reliable local default while making ARGO ready for stronger long-term memory, semantic recall, and future pgvector work.
-
-Highlights:
-- `core.memory_store` now resolves SQLite or PostgreSQL from config/environment
-- PostgreSQL schema mirrors the durable memory API without changing existing callers
-- Completed LLM conversation turns are stored for long-term recall experiments
-- Matching durable turns are included in future memory context when relevant
-- Migration script copies existing `data/memory.db` records into Postgres
-- Version normalized to v1.8.0 for the memory backend milestone
-
----
+See the [changelog](CHANGELOG.md) for milestones and the [previous README](https://github.com/tommygunn212/project-argo/blob/3f3b193b2302a515c02abc2121e7700346fb009c/README.md) for earlier setup notes.
 
 ## Issues & Fixes
 
@@ -266,14 +214,6 @@ Highlights:
 ### 4) Whisper hallucinations / empty transcriptions
 **Symptom:** STT returns empty or nonsense for quiet audio.  
 **Fix:** Speak closer to the microphone or raise input gain. Ensure audio normalization is enabled in `main.py`.
-
----
-
-## What Changed
-- Wake word detection removed
-- Always‑listening VAD pipeline
-- UI debugger + WebSocket observability as core runtime components
-- Deterministic system health/specs and local music indexing
 
 ---
 
