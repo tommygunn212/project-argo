@@ -4,7 +4,7 @@ on:
     branches: [audit/hosted-check-dec22]
     paths: ['.github/workflows/hosted-check.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   check:
     runs-on: windows-latest
@@ -21,24 +21,24 @@ jobs:
           node-version: '22'
       - name: Verify dependencies
         run: |
+          export PYTHONUTF8=1
+          sed -i -E 's/^pillow.*/pillow>=13,<14/;s/^(livekit-(agents\[openai\]|plugins-(speechmatics|silero|turn-detector)))>.*/\1>=1.9.7,<1.10/' requirements.txt
           python -m pip install -q pip-audit
-          for f in requirements.txt input_shell/requirements.txt; do
-          sed -i -E 's/^faster-whisper==.*/faster-whisper==1.2.1/;s/^ollama==.*/ollama==0.6.5/;s/^requests==.*/requests==2.33.0/;s/^pytest==.*/pytest==9.0.3/;s/^python-dotenv==.*/python-dotenv==1.2.2/;s/^pytest-asyncio==.*/pytest-asyncio==1.3.0/;s/^openai-whisper==.*/openai-whisper==20250625/;s/^python-multipart==.*/python-multipart==0.0.31/;s/^fastapi==.*/fastapi==0.135.1/' "$f"
-          grep '==' "$f" > "$RUNNER_TEMP/pins"
-          pip-audit --no-deps --disable-pip --progress-spinner off -r "$RUNNER_TEMP/pins" || true
-          done
-          python -m compileall -q input_shell core
-          python -m pip install --dry-run --ignore-installed -r requirements.txt --report "$RUNNER_TEMP/r.json" > "$RUNNER_TEMP/res"
-          python - <<'PY'
-          import os,json
-          r=json.load(open(os.environ['RUNNER_TEMP']+'/r.json',encoding='utf-8'))
-          for x in r['install']:
-           m=x['metadata']
-           for d in m.get('requires_dist',[]):
-            if d.lower().startswith(('json-repair','pillow','opentelemetry-api','transformers')) and 'extra ==' not in d:print('BOUND',m['name'],m['version'],d)
-          PY
-          python -m pip index versions livekit-agents | sed -n '1p'
-          python -m pip index versions mem0ai | sed -n '1p'
-          python -m pip index versions pillow | sed -n '1p'
-          python -m pip install --dry-run --ignore-installed -r requirements.txt "json-repair>=0.60.1" "opentelemetry-api>=1.45.2" "transformers>=5.25" > "$RUNNER_TEMP/try" || tail -25 "$RUNNER_TEMP/try"
-
+          python -m pip install --dry-run --ignore-installed -r requirements.txt --report "$RUNNER_TEMP/r.json" > "$RUNNER_TEMP/res" || { tail -30 "$RUNNER_TEMP/res";exit 1; }
+          python -c 'import json,sys;print("\n".join(p["metadata"]["name"]+"=="+p["metadata"]["version"] for p in json.load(open(sys.argv[1],encoding="utf-8"))["install"]))' "$RUNNER_TEMP/r.json" > pins.txt
+          grep -Ei '^(livekit-agents|transformers|pillow|json-repair|opentelemetry-api)' pins.txt
+          pip-audit -r pins.txt --no-deps --disable-pip --progress-spinner off || true
+          python -m venv .venv
+          .venv/Scripts/python -m pip install -q pytest==9.0.3 requests==2.33.0 python-dotenv==1.2.2 pytest-asyncio==1.3.0 fastapi==0.135.1 python-multipart==0.0.31
+          .venv/Scripts/python -m pytest -q tests/test_wrapper_ollama_generation.py tests/test_livekit_config.py --tb=short
+      - name: Record only reviewed manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- requirements.txt
+          git diff --cached --quiet && exit 0
+          git commit -m 'Prepare dependency changes for review'
+          gh auth setup-git
+          git push origin HEAD:audit/hosted-check-dec22
