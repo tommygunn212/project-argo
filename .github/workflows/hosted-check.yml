@@ -1,0 +1,51 @@
+name: Hosted dependency review
+on:
+  push:
+    branches: [audit/hosted-check-dec22]
+    paths: ['.github/workflows/hosted-check.yml']
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify dependencies
+        run: |
+          cd monitors/argo-x-tommy-gunn/
+          npm audit --json > "$RUNNER_TEMP/before.json" || true
+          node -e 'let a=require(process.env.RUNNER_TEMP+"/before.json");console.log("BEFORE",a.metadata.vulnerabilities,Object.keys(a.vulnerabilities))'
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=none
+          npm ci --ignore-scripts --no-audit
+          npm audit || true
+          npm audit --omit=dev || true
+          git diff --stat
+          cd ../music-sql
+          npm install --package-lock-only --ignore-scripts --no-audit
+          npm audit --json > "$RUNNER_TEMP/before.json" || true
+          node -e 'let a=require(process.env.RUNNER_TEMP+"/before.json");console.log("BEFORE",a.metadata.vulnerabilities,Object.keys(a.vulnerabilities))'
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=none
+          npm ci --ignore-scripts --no-audit
+          npm audit || true
+          npm audit --omit=dev || true
+          git diff --stat
+      - name: Record only reviewed manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- monitors/argo-x-tommy-gunn/package.json monitors/argo-x-tommy-gunn/package-lock.json monitors/music-sql/package*.json
+          git diff --cached --quiet && exit 0
+          git commit -m 'Prepare dependency changes for review'
+          gh auth setup-git
+          git push origin HEAD:audit/hosted-check-dec22
